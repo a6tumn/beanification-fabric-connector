@@ -1,18 +1,13 @@
-package tamaized.beanification.connector.fml;
+package tamaized.beanification.connector.fabric;
 
-import net.neoforged.fml.jarcontents.JarContents;
-import net.neoforged.fml.loading.FMLLoader;
-import net.neoforged.fml.loading.moddiscovery.ModFile;
-import net.neoforged.fml.loading.modscan.Scanner;
-import net.neoforged.neoforgespi.language.ModFileScanData;
-import net.neoforged.neoforgespi.locating.ModFileDiscoveryAttributes;
+import net.fabricmc.loader.api.FabricLoader;
 import tamaized.beanification.InternalAutowired;
+import tamaized.beanification.connector.impl.ScanData;
+import tamaized.beanification.connector.impl.ScanningUtil;
 import tamaized.beanification.scan.AnnotationScanData;
 
-import java.io.IOException;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.ElementType;
-import java.nio.file.Path;
 import java.util.*;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -30,29 +25,15 @@ public class ModuleAnnotationRetriever implements AnnotationScanData.AnnotationS
 		this.moduleNames = moduleNames;
 	}
 
-	@SuppressWarnings("UnstableApiUsage")
 	public final Optional<AnnotationScanData> getModuleScanData(String moduleName) {
 		if (cachedModuleScan.containsKey(moduleName)) {
 			return Optional.ofNullable(cachedModuleScan.get(moduleName).get());
 		}
 
-		FMLLoader.getCurrent()
-			.getGameLayer()
-			.configuration()
-			.modules()
-			.stream()
-			.filter(r -> r.name().equals(moduleName))
-			.findAny()
-			.ifPresentOrElse(module -> {
-				try {
-					JarContents jar = JarContents.ofPath(Path.of(module.reference().location().orElseThrow()));
-					ModFile modFile = new ModFile(jar, _ -> null, new ModFileDiscoveryAttributes(null, null, null, null));
-					ModFileScanData result = new Scanner(modFile).scan();
-					cachedModuleScan.put(moduleName, () -> new AnnotationScanData(modScanDataConverter.convert(result)));
-				} catch (IOException e) {
-					throw new RuntimeException(e);
-				}
-			}, () -> cachedModuleScan.put(moduleName, () -> null));
+		FabricLoader.getInstance().getModContainer(moduleName).ifPresentOrElse(module -> {
+			ScanData result = ScanningUtil.scanMod(module);
+			cachedModuleScan.put(moduleName, () -> new AnnotationScanData(modScanDataConverter.convert(result)));
+		}, () -> cachedModuleScan.put(moduleName, () -> null));
 
 		return Optional.ofNullable(cachedModuleScan.get(moduleName).get());
 	}

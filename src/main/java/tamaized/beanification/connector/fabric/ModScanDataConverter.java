@@ -1,13 +1,13 @@
-package tamaized.beanification.connector.fml;
+package tamaized.beanification.connector.fabric;
 
-import net.neoforged.neoforgespi.language.ModFileScanData;
+import tamaized.beanification.connector.impl.ScanData;
 import tamaized.beanification.scan.AnnotationScanData;
 
 import java.util.stream.Stream;
 
 public class ModScanDataConverter {
 
-	public Stream<AnnotationScanData.RawAnnotationData> convert(ModFileScanData scanData) {
+	public Stream<AnnotationScanData.RawAnnotationData> convert(ScanData scanData) {
 		return scanData.getAnnotations().stream().map(data -> new AnnotationScanData.RawAnnotationData(
 			new AnnotationScanData.TypeData(data.annotationType().getClassName()),
 			data.targetType(),

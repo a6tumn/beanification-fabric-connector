@@ -1,13 +1,14 @@
-package tamaized.beanification.connector.fml;
+package tamaized.beanification.connector.fabric;
 
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforgespi.language.ModFileScanData;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
 import org.jspecify.annotations.Nullable;
 import tamaized.beanification.BeanContext;
 import tamaized.beanification.ContextConnector;
 import tamaized.beanification.InternalAutowired;
 import tamaized.beanification.InternalBeanRegistrar;
+import tamaized.beanification.connector.impl.ScanData;
+import tamaized.beanification.connector.impl.ScanningUtil;
 import tamaized.beanification.scan.AnnotationScanData;
 import tamaized.beanification.scan.ScanCondition;
 
@@ -15,7 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
 
-public class FMLBeanContextConnector implements ContextConnector {
+public class FabricBeanContextConnector implements ContextConnector {
 
 	@InternalAutowired
 	private ModScanDataConverter modScanDataConverter;
@@ -33,7 +34,7 @@ public class FMLBeanContextConnector implements ContextConnector {
 	@Nullable
 	private AnnotationScanData cachedScanData = null;
 
-	private FMLBeanContextConnector(String modid, String... additionalScanModules) {
+	private FabricBeanContextConnector(String modid, String... additionalScanModules) {
 		this.modid = modid;
 		moduleNames = Stream.concat(
 			modid.equals("beanification") ? Stream.empty() : Stream.of("beanification"),
@@ -42,7 +43,7 @@ public class FMLBeanContextConnector implements ContextConnector {
 	}
 
 	public static void init(String modid, String... additionalScanModules) {
-		BeanContext.registerConnectors(new FMLBeanContextConnector(modid, additionalScanModules));
+		BeanContext.registerConnectors(new FabricBeanContextConnector(modid, additionalScanModules));
 		BeanContext.init(new Log4jLoggerWrapper());
 	}
 
@@ -54,7 +55,7 @@ public class FMLBeanContextConnector implements ContextConnector {
 
 	@Override
 	public List<ScanCondition> conditions() {
-		return List.of(new RequiresModsScanCondition(), new RequiresDistScanCondition());
+		return List.of(new RequiresModsScanCondition(), new RequiresEnvScanCondition());
 	}
 
 	public ModContainer getModContainer() {
@@ -66,14 +67,11 @@ public class FMLBeanContextConnector implements ContextConnector {
 		if (cachedScanData != null)
 			return cachedScanData;
 
-		ModContainer modContainer = ModList.get().getModContainerById(modid).orElseThrow(() -> new RuntimeException("Where is " + modid + "???!"));
-
-		if (modContainer.getEventBus() == null)
-			throw new RuntimeException("Mod EventBus is null");
+		ModContainer modContainer = FabricLoader.getInstance().getModContainer(modid).orElseThrow(() -> new RuntimeException("Where is " + modid + "???!"));
 
 		cachedModContainer = modContainer;
 
-		ModFileScanData scanData = modContainer.getModInfo().getOwningFile().getFile().getScanResult();
+		ScanData scanData = ScanningUtil.scanMod(modContainer);
 
 		cachedScanData = new AnnotationScanData(
 			moduleAnnotationRetriever,

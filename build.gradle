@@ -1,5 +1,4 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import net.neoforged.moddevgradle.dsl.ModModel
 
 plugins {
 	id 'java-gradle-plugin'
@@ -8,8 +7,7 @@ plugins {
 	id 'eclipse'
 	id 'idea'
 	id 'maven-publish'
-	// Version List: https://projects.neoforged.net/neoforged/ModDevGradle
-	id 'net.neoforged.moddev' version "${mdg_version}"
+	// Version List: https://fabricmc.net/develop/
 	id "com.dorongold.task-tree" version "4.0.0"
 	id 'com.gradleup.shadow' version '9.4.1'
 }
@@ -55,7 +53,6 @@ base {
 
 sourceSets {
 	gradle {
-
 	}
 
 	main {
@@ -63,20 +60,12 @@ sourceSets {
 			srcDir 'src/generated/resources'
 		}
 	}
-
-	integrationTest {
-		compileClasspath += main.output
-		runtimeClasspath += main.output
-	}
-
 }
 
 configurations {
 	shade
 	shadeCore
 	compileOnly.extendsFrom shadeCore
-	integrationTestCompileOnly.extendsFrom shadeCore
-	integrationTestImplementation.extendsFrom implementation
 }
 
 def devCoreLibrary = tasks.register('devCoreLibrary', ShadowJar) {
@@ -85,65 +74,8 @@ def devCoreLibrary = tasks.register('devCoreLibrary', ShadowJar) {
 	configurations = [this.project.configurations.shadeCore]
 	manifest {
 		attributes([
-			'FMLModType'           : 'GAMELIBRARY',
 			'Automatic-Module-Name': 'beanification.core'
 		])
-	}
-}
-
-neoForge {
-	version = project.neo_version
-
-	validateAccessTransformers = true
-
-	addModdingDependenciesTo sourceSets.integrationTest
-
-	mods {
-		create("${this.project.mod_id}") { ModModel model ->
-			model.sourceSet this.sourceSets.main
-		}
-		create("${this.project.mod_id}-integration-test") { ModModel model ->
-			model.sourceSet this.sourceSets.integrationTest
-		}
-	}
-
-	def mainMod = mods."${this.project.mod_id}"
-	def integrationTestMod = mods."${this.project.mod_id}-integration-test"
-
-	unitTest {
-		enable()
-		testedMod = mainMod
-		loadedMods = [mainMod]
-	}
-
-	runs {
-		configureEach {
-			gameDirectory = project.file('run')
-			loadedMods = [mainMod]
-			systemProperty 'forge.logging.console.level', 'debug'
-			logLevel = org.slf4j.event.Level.DEBUG
-		}
-
-		create('client') {
-			client()
-			loadedMods = [mainMod, integrationTestMod]
-			sourceSet = this.project.sourceSets.integrationTest
-			taskBefore devCoreLibrary
-			systemProperty 'forge.enabledGameTestNamespaces', this.project.mod_id
-			programArguments.addAll '--username', secrets.getProperty("username") ?: 'Dev', secrets.getProperty("uuid") ? '--uuid' : '', secrets.getProperty("uuid") ?: ''
-		}
-
-		create('server') {
-			server()
-			systemProperty 'forge.enabledGameTestNamespaces', this.project.mod_id
-			programArgument '--nogui'
-		}
-
-		create('data') {
-			clientData()
-			gameDirectory = project.file('run-data')
-			programArguments.addAll '--mod', this.project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
-		}
 	}
 }
 
@@ -151,8 +83,8 @@ repositories {
 	gradlePluginPortal()
 	mavenLocal()
 	maven {
-		name 'Jared\'s Maven' // JEI
-		url 'https://maven.blamejared.com/'
+		name = 'Fabric'
+		url = 'https://maven.fabricmc.net/'
 	}
 	maven {
 		name 'Beanification'
@@ -164,43 +96,21 @@ repositories {
 }
 
 dependencies {
-	// implementation "mezz.jei:jei-${project.minecraft_version}-neoforge:${project.jei_version}"
+	implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+	implementation "org.ow2.asm:asm:${project.asm_version}"
 
 	shadeCore "tamaized:beanification:${project.beanification_version}"
 	runtimeOnly files(devCoreLibrary)
-	integrationTestRuntimeOnly files(devCoreLibrary)
-
-	testImplementation group: 'net.neoforged', name: 'testframework', version: project.neo_version
-	testImplementation group: 'org.junit.jupiter', name: 'junit-jupiter', version: '6.0.1'
-	testRuntimeOnly group: 'org.junit.jupiter', name: 'junit-jupiter-engine', version: '6.0.1'
-	testRuntimeOnly group: 'org.junit.platform', name: 'junit-platform-launcher', version: '6.0.1'
-	testImplementation group: 'org.mockito', name: 'mockito-junit-jupiter', version: '5.21.0'
 
 	gradleImplementation(gradleApi())
 	gradleImplementation(localGroovy())
-	gradleImplementation "net.neoforged.moddev:net.neoforged.moddev.gradle.plugin:${project.mdg_version}"
+	gradleImplementation "net.fabricmc:fabric-loom:${project.fabric_loom_version}"
 	def asmDep = "org.ow2.asm:asm-tree:${project.asm_version}"
 	gradleImplementation asmDep
 	shade asmDep
 }
 
-test {
-	useJUnitPlatform()
-	failOnNoDiscoveredTests = false
-	testLogging {
-		events "failed"
-
-		showExceptions true
-		exceptionFormat "full"
-		showCauses true
-		showStackTraces true
-
-		showStandardStreams = false
-	}
-}
-
 def jarManifestAttributes = [
-	'FMLModType'              : 'GAMELIBRARY',
 	'Automatic-Module-Name'   : mod_id,
 	'Specification-Title'     : mod_id,
 	'Specification-Vendor'    : "Tamaized",
@@ -213,7 +123,6 @@ def jarManifestAttributes = [
 
 jar {
 	archiveClassifier = 'slim'
-	exclude 'META-INF/neoforge.mods.toml'
 	manifest {
 		attributes(jarManifestAttributes)
 	}
@@ -222,7 +131,6 @@ jar {
 shadowJar {
 	archiveClassifier = ''
 	configurations = [project.configurations.shadeCore]
-	exclude 'META-INF/neoforge.mods.toml'
 	manifest {
 		attributes(jarManifestAttributes)
 	}
@@ -237,8 +145,6 @@ publishing {
 			afterEvaluate {
 				artifact this.project.shadowJar
 				artifact this.project.sourceJar
-				artifact this.project.testJar
-				artifact this.project.testSourceJar
 				artifact this.project.gradlePluginJar
 			}
 			groupId 'tamaized'
@@ -260,18 +166,6 @@ tasks.register('sourceJar', Jar) {
 	dependsOn 'classes'
 	from sourceSets.main.allSource
 	archiveClassifier = 'sources'
-}
-
-tasks.register('testJar', Jar) {
-	dependsOn 'classes'
-	from sourceSets.test.output
-	archiveClassifier = 'tests'
-}
-
-tasks.register('testSourceJar', Jar) {
-	dependsOn 'classes'
-	from sourceSets.test.allSource
-	archiveClassifier = 'test-sources'
 }
 
 tasks.register('gradlePluginJar', ShadowJar) {

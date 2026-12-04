@@ -1,4 +1,4 @@
-package tamaized.beanification.connector.fml;
+package tamaized.beanification.connector.fabric;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

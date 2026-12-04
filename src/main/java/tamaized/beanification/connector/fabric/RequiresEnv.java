@@ -1,6 +1,6 @@
-package tamaized.beanification.connector.fml;
+package tamaized.beanification.connector.fabric;
 
-import net.neoforged.api.distmarker.Dist;
+import net.fabricmc.api.EnvType;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -9,8 +9,8 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.TYPE, ElementType.METHOD, ElementType.FIELD})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface RequiresDist {
+public @interface RequiresEnv {
 
-	Dist value();
+	EnvType value();
 
 }

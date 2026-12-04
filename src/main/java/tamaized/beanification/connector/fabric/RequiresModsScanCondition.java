@@ -1,6 +1,6 @@
-package tamaized.beanification.connector.fml;
+package tamaized.beanification.connector.fabric;
 
-import net.neoforged.fml.ModList;
+import net.fabricmc.loader.api.FabricLoader;
 import tamaized.beanification.scan.AnnotationScanData;
 import tamaized.beanification.scan.ScanCondition;
 
@@ -17,7 +17,7 @@ public class RequiresModsScanCondition implements ScanCondition {
 
 		if (requiresMods.get("value") instanceof List<?> list) {
 			for (Object o : list) {
-				if (o instanceof String modId && !ModList.get().isLoaded(modId))
+				if (o instanceof String modId && !FabricLoader.getInstance().isModLoaded(modId))
 					return false;
 			}
 		}
